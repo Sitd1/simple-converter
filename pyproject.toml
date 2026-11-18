@@ -6,6 +6,7 @@ requires-python = ">=3.12"
 dependencies = [
     "markitdown[docx,pdf,pptx,xls,xlsx]>=0.1.9",
     "pydantic-settings>=2.16.3",
+    "pymupdf4llm>=2.1",
     "python-telegram-bot>=21",
 ]
 

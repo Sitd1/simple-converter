@@ -19,6 +19,9 @@ class Settings(BaseSettings):
     allowed_users: Annotated[set[int], NoDecode] = set()
     max_file_size: int = 20 * 1024 * 1024  # лимит Bot API на скачивание
     log_level: str = "INFO"
+    # Tesseract: языки через "+", файлы должны лежать в tessdata
+    ocr_languages: str = "rus+eng"
+    ocr_dpi: int = 200
 
     @field_validator("allowed_users", mode="before")
     @classmethod

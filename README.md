@@ -1,8 +1,12 @@
 # simple-converter
 
-Telegram-бот: присылаешь файл, получаешь его в Markdown.
+Telegram-бот: присылаешь файл или фото документа, получаешь его в Markdown.
 
-Форматы: docx, pptx, xlsx, xls, pdf, html, csv, json, xml, epub, txt (до 20 МБ).
+- PDF и картинки (png, jpg, tiff, bmp): pymupdf4llm. Разбирает layout и таблицы,
+  сканы и фото распознаёт через Tesseract.
+- docx, pptx, xlsx, xls, html, csv, json, xml, epub, txt: markitdown.
+
+Размер файла: до 20 МБ (лимит Bot API).
 
 ## Запуск
 
@@ -12,8 +16,23 @@ uv sync
 uv run simple-converter   # или: uv run python -m converter
 ```
 
+## OCR
+
+Для сканов и фото нужны языковые файлы Tesseract. Без них бот работает,
+но сканы отдаёт пустыми и пишет об этом в лог при старте.
+
+```bash
+# macOS
+brew install tesseract tesseract-lang
+# Debian/Ubuntu
+apt install tesseract-ocr tesseract-ocr-rus tesseract-ocr-eng
+```
+
+Папка tessdata ищется через `tesseract --list-langs`. Если бинарника нет в PATH,
+задайте `TESSDATA_PREFIX=/path/to/tessdata`. Языки задаются в `.env`: `OCR_LANGUAGES=rus+eng`.
+
 ## Структура
 
 - `src/converter/config.py` — настройки из `.env` (pydantic-settings)
-- `src/converter/converter.py` — конвертация файла в Markdown (markitdown)
+- `src/converter/converter.py` — конвертация файла в Markdown, выбор движка по расширению
 - `src/converter/bot.py` — Telegram-обработчики и запуск
