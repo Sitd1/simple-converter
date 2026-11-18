@@ -16,6 +16,17 @@ uv sync
 uv run simple-converter   # или: uv run python -m converter
 ```
 
+## Docker
+
+```bash
+cp .env.example .env   # вписать TELEGRAM_BOT_TOKEN
+docker compose up -d --build
+docker compose logs -f
+```
+
+Tesseract с русским и английским уже внутри образа. Переменные берутся из `.env`
+через `env_file`, сам файл в образ не попадает.
+
 ## OCR
 
 Для сканов и фото нужны языковые файлы Tesseract. Без них бот работает,

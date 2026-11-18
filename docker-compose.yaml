@@ -1,0 +1,9 @@
+services:
+  bot:
+    build: .
+    env_file: .env            # TELEGRAM_BOT_TOKEN, ALLOWED_USERS, OCR_LANGUAGES, ...
+    restart: unless-stopped
+    deploy:
+      resources:
+        limits:
+          memory: 2g          # большой скан с OCR доходит до ~1.5 ГБ
