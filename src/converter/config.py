@@ -1,30 +1,28 @@
-"""Конфигурация сервера из переменных окружения и ``.env``.
+"""Настройки бота из переменных окружения и ``.env``.
 
-Ключ хранится как ``SecretStr``: не попадает в repr, логи и ответы инструментов.
+Токен хранится как ``SecretStr``: не попадает в repr и логи.
 """
 
 from __future__ import annotations
 
-from pathlib import Path
-from typing import Literal
+from typing import Annotated
 
-from pydantic import HttpUrl, SecretStr
-from pydantic_settings import BaseSettings, SettingsConfigDict
+from pydantic import SecretStr, field_validator
+from pydantic_settings import BaseSettings, NoDecode, SettingsConfigDict
 
 
 class Settings(BaseSettings):
     model_config = SettingsConfigDict(env_file=".env", env_file_encoding="utf-8", extra="ignore")
 
-    ocr_idp_base_url: HttpUrl = HttpUrl("https://testing-audit.tedointernal.ru/staging/api/v1")
-    ocr_idp_api_key: SecretStr
-    ocr_idp_timeout_seconds: float = 60.0
-    ocr_idp_rpm_limit: int = 90  # у ключа 100 в минуту, запас на запросы мимо сервера
-
-    mcp_transport: Literal["streamable-http", "stdio"] = "streamable-http"
-    mcp_host: str = "127.0.0.1"
-    mcp_port: int = 8000
-    mcp_path: str = "/mcp"
-
-    download_dir: Path = Path("downloads")
-
+    telegram_bot_token: SecretStr
+    # Пустое множество = доступ всем. В .env задаётся через запятую: ALLOWED_USERS=123,456
+    allowed_users: Annotated[set[int], NoDecode] = set()
+    max_file_size: int = 20 * 1024 * 1024  # лимит Bot API на скачивание
     log_level: str = "INFO"
+
+    @field_validator("allowed_users", mode="before")
+    @classmethod
+    def _split_users(cls, v: object) -> object:
+        if isinstance(v, str):
+            return {int(x) for x in v.split(",") if x.strip()}
+        return v

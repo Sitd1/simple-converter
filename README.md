@@ -7,8 +7,13 @@ Telegram-бот: присылаешь файл, получаешь его в Mar
 ## Запуск
 
 ```bash
+cp .env.example .env   # вписать TELEGRAM_BOT_TOKEN, при желании ALLOWED_USERS
 uv sync
-export TELEGRAM_BOT_TOKEN=...        # токен от @BotFather
-export ALLOWED_USERS=123456,789012   # необязательно: id пользователей, кому разрешён доступ
-uv run bot.py
+uv run simple-converter   # или: uv run python -m converter
 ```
+
+## Структура
+
+- `src/converter/config.py` — настройки из `.env` (pydantic-settings)
+- `src/converter/converter.py` — конвертация файла в Markdown (markitdown)
+- `src/converter/bot.py` — Telegram-обработчики и запуск

@@ -1,19 +1,18 @@
 """Telegram-бот: присылаешь файл, получаешь его в Markdown.
 
 Запуск:
+    cp .env.example .env   # и вписать TELEGRAM_BOT_TOKEN
     uv sync
-    export TELEGRAM_BOT_TOKEN=...        # токен от @BotFather
-    export ALLOWED_USERS=123456,789012   # необязательно: кому можно пользоваться
-    uv run bot.py
+    uv run simple-converter
 """
 
 import asyncio
 import logging
-import os
+import sys
 import tempfile
 from pathlib import Path
 
-from markitdown import MarkItDown
+from pydantic import ValidationError
 from telegram import Update
 from telegram.constants import ChatAction
 from telegram.ext import (
@@ -24,46 +23,30 @@ from telegram.ext import (
     filters,
 )
 
-TOKEN = os.environ["TELEGRAM_BOT_TOKEN"]
-ALLOWED_USERS = {
-    int(x) for x in os.getenv("ALLOWED_USERS", "").split(",") if x.strip()
-}
-MAX_SIZE = 20 * 1024 * 1024  # больше 20 МБ бот скачать не может (лимит Bot API)
-SUPPORTED = {
-    ".docx", ".pptx", ".xlsx", ".xls", ".pdf", ".html", ".htm",
-    ".csv", ".json", ".xml", ".epub", ".txt",
-}
+from converter.config import Settings
+from converter.converter import SUPPORTED, convert
 
-logging.basicConfig(level=logging.INFO, format="%(asctime)s %(levelname)s %(message)s")
 log = logging.getLogger("md-bot")
 
-_markitdown = MarkItDown()
 
-
-def convert(path: Path) -> str:
-    """Единственное место, где выбирается конвертер.
-
-    Чтобы перейти на Docling или Pandoc, достаточно переписать эту функцию.
-    """
-    return _markitdown.convert(str(path)).text_content
-
-
-def is_allowed(update: Update) -> bool:
-    return not ALLOWED_USERS or update.effective_user.id in ALLOWED_USERS
+def is_allowed(update: Update, settings: Settings) -> bool:
+    return not settings.allowed_users or update.effective_user.id in settings.allowed_users
 
 
 async def start(update: Update, context: ContextTypes.DEFAULT_TYPE) -> None:
-    if not is_allowed(update):
+    settings: Settings = context.bot_data["settings"]
+    if not is_allowed(update, settings):
         return
     formats = ", ".join(sorted(ext.lstrip(".") for ext in SUPPORTED))
     await update.message.reply_text(
         "Пришлите файл, и я верну его в Markdown.\n"
-        f"Форматы: {formats}.\nРазмер: до 20 МБ."
+        f"Форматы: {formats}.\nРазмер: до {settings.max_file_size // (1024 * 1024)} МБ."
     )
 
 
 async def handle_document(update: Update, context: ContextTypes.DEFAULT_TYPE) -> None:
-    if not is_allowed(update):
+    settings: Settings = context.bot_data["settings"]
+    if not is_allowed(update, settings):
         await update.message.reply_text("У вас нет доступа к этому боту.")
         return
 
@@ -74,8 +57,8 @@ async def handle_document(update: Update, context: ContextTypes.DEFAULT_TYPE) ->
     if ext not in SUPPORTED:
         await update.message.reply_text(f"Формат {ext or 'без расширения'} не поддерживается.")
         return
-    if doc.file_size and doc.file_size > MAX_SIZE:
-        await update.message.reply_text("Файл больше 20 МБ, бот не может его скачать.")
+    if doc.file_size and doc.file_size > settings.max_file_size:
+        await update.message.reply_text("Файл слишком большой, бот не может его скачать.")
         return
 
     await update.message.chat.send_action(ChatAction.UPLOAD_DOCUMENT)
@@ -107,19 +90,35 @@ async def handle_document(update: Update, context: ContextTypes.DEFAULT_TYPE) ->
 
 
 async def handle_other(update: Update, context: ContextTypes.DEFAULT_TYPE) -> None:
-    if is_allowed(update):
+    if is_allowed(update, context.bot_data["settings"]):
         await update.message.reply_text("Пришлите файл как документ, я верну Markdown.")
 
 
-def main() -> None:
-    app = Application.builder().token(TOKEN).build()
+def build_app(settings: Settings) -> Application:
+    app = Application.builder().token(settings.telegram_bot_token.get_secret_value()).build()
+    app.bot_data["settings"] = settings
+
     app.add_handler(CommandHandler(["start", "help"], start))
     # Только новые сообщения в чате: у отредактированных сообщений и постов
     # в каналах update.message пустой, обработчики бы падали.
     new_msg = filters.UpdateType.MESSAGE
     app.add_handler(MessageHandler(new_msg & filters.Document.ALL, handle_document))
     app.add_handler(MessageHandler(new_msg & ~filters.COMMAND, handle_other))
-    app.run_polling()
+    return app
+
+
+def main() -> None:
+    try:
+        settings = Settings()
+    except ValidationError as e:
+        missing = [str(err["loc"][0]).upper() for err in e.errors() if err["type"] == "missing"]
+        if missing:
+            sys.exit(f"Не заданы настройки: {', '.join(missing)}. Заполните .env (см. .env.example).")
+        sys.exit(f"Ошибка в настройках:\n{e}")
+    logging.basicConfig(
+        level=settings.log_level.upper(), format="%(asctime)s %(levelname)s %(message)s"
+    )
+    build_app(settings).run_polling()
 
 
 if __name__ == "__main__":
