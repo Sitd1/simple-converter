@@ -1,0 +1,9 @@
+[project]
+name = "simple-converter"
+version = "0.1.0"
+description = "Add your description here"
+requires-python = ">=3.12"
+dependencies = [
+    "markitdown[docx,pdf,pptx,xls,xlsx]>=0.1.9",
+    "python-telegram-bot>=21",
+]
